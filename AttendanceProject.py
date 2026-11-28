@@ -1,3 +1,8 @@
+import csv
+import json
+import os
+import tempfile
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -10,8 +15,58 @@ except ImportError:
     face_recognition = None
 
 BASE_DIR = Path(__file__).resolve().parent
-IMAGE_DIR = BASE_DIR / "Images_Attendance"
-ATTENDANCE_FILE = BASE_DIR / "Attendance.csv"
+DATA_DIR = Path(os.environ.get("ATTENDANCE_DATA_DIR", BASE_DIR))
+IMAGE_DIR = Path(os.environ.get("ATTENDANCE_IMAGE_DIR", BASE_DIR / "Images_Attendance"))
+ATTENDANCE_FILE = DATA_DIR / "Attendance.csv"
+ATTENDANCE_JSON_FILE = DATA_DIR / "Attendance.json"
+_attendance_lock = threading.Lock()
+
+
+def read_attendance_records():
+    if not ATTENDANCE_FILE.is_file():
+        return []
+
+    with ATTENDANCE_FILE.open("r", newline="", encoding="utf-8") as file:
+        return [
+            {
+                "name": row.get("Name", "").strip(),
+                "time": row.get("Time", "").strip(),
+                "date": row.get("Date", "").strip(),
+            }
+            for row in csv.DictReader(file)
+            if row.get("Name") and row.get("Time") and row.get("Date")
+        ]
+
+
+def write_attendance_records(records):
+    ATTENDANCE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w", newline="", encoding="utf-8", dir=ATTENDANCE_FILE.parent, delete=False
+    ) as file:
+        csv_path = Path(file.name)
+        writer = csv.writer(file)
+        writer.writerow(["Name", "Time", "Date"])
+        writer.writerows((row["name"], row["time"], row["date"]) for row in records)
+    csv_path.replace(ATTENDANCE_FILE)
+
+    ATTENDANCE_JSON_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=ATTENDANCE_JSON_FILE.parent, delete=False
+    ) as file:
+        json_path = Path(file.name)
+        json.dump(records, file, indent=2, ensure_ascii=False)
+        file.write("\n")
+    json_path.replace(ATTENDANCE_JSON_FILE)
+
+
+def reset_today_attendance():
+    with _attendance_lock:
+        today = datetime.now().strftime("%d/%m/%Y")
+        records = read_attendance_records()
+        remaining_records = [row for row in records if row["date"] != today]
+        removed_count = len(records) - len(remaining_records)
+        write_attendance_records(remaining_records)
+        return removed_count
 
 
 def load_known_faces():
@@ -69,22 +124,18 @@ def load_known_faces():
 
 
 def mark_attendance(name):
-    now = datetime.now()
-    names = set()
+    with _attendance_lock:
+        now = datetime.now()
+        today = now.strftime("%d/%m/%Y")
+        records = read_attendance_records()
 
-    if ATTENDANCE_FILE.exists():
-        with ATTENDANCE_FILE.open("r", newline="", encoding="utf-8") as file:
-            for line in file:
-                if line.strip():
-                    names.add(line.split(",", 1)[0].strip())
-    else:
-        names = set()
+        if any(row["name"].casefold() == name.casefold() and row["date"] == today for row in records):
+            write_attendance_records(records)
+            return False
 
-    if name not in names:
-        with ATTENDANCE_FILE.open("a", newline="", encoding="utf-8") as file:
-            if ATTENDANCE_FILE.stat().st_size == 0:
-                file.write("Name,Time,Date\n")
-            file.write(f'{name},{now.strftime("%H:%M:%S")},{now.strftime("%d/%m/%Y")}\n')
+        records.append({"name": name, "time": now.strftime("%H:%M:%S"), "date": today})
+        write_attendance_records(records)
+        return True
 
 
 def main():
@@ -143,4 +194,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

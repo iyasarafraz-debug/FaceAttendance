@@ -2,3 +2,5 @@ __pycache__/
 .DS_Store
 Images_Attendance/
 Attendance.csv
+Attendance.json
+.env
