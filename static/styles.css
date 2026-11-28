@@ -99,6 +99,19 @@ td { padding: 12px 21px; border-top: 1px solid #f0f2f0; color: #65716b; font-siz
 .teacher-notice { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #dcebe1; border-radius: 7px; background: #eef6f1; color: #41604d; font-size: 11px; }
 .teacher-notice.error { border-color: #efdfda; background: #fbefec; color: #a75242; }
 .page-note { margin: 16px 0 0; color: #9aa49f; font-size: 10px; }
+.roster-upload-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); gap: 20px; align-items: center; margin-top: 16px; padding: 18px 20px; }
+.upload-panel-copy { display: flex; align-items: flex-start; gap: 12px; }
+.upload-icon { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 8px; background: #eaf5ee; color: #438d67; font-size: 18px; }
+.upload-panel-copy h2 { margin: 2px 0 6px; font: 700 13px "Segoe UI", sans-serif; }
+.upload-panel-copy p { margin: 0; color: #89958e; font-size: 10px; line-height: 1.5; }
+#roster-image-input { display: block; width: 100%; color: #748078; font-size: 10px; }
+#roster-image-input::file-selector-button { margin-right: 9px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fafbfa; color: #536159; font: inherit; cursor: pointer; }
+.upload-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; }
+.upload-controls > span { color: #9aa49f; font-size: 9px; line-height: 1.4; }
+.upload-controls .button { min-height: 34px; flex: 0 0 auto; }
+.upload-notice { margin: 10px 0 0; color: #43805b; font-size: 10px; line-height: 1.5; }
+.upload-notice.error { color: #a75242; }
+.roster-upload-panel form:has(:disabled) { opacity: .7; }
 
 .secure-pill { display: flex; align-items: center; gap: 9px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 7px; background: white; color: #6f7e75; font-size: 11px; }
 .checkin-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(250px, .75fr); gap: 18px; align-items: start; }
@@ -163,6 +176,7 @@ td { padding: 12px 21px; border-top: 1px solid #f0f2f0; color: #65716b; font-siz
   .stat-foot { font-size: 8px; }
   .panel-heading { align-items: flex-start; flex-direction: column; padding: 17px 15px 12px; }
   .search-box { width: 100%; }
+  .roster-upload-panel { grid-template-columns: 1fr; gap: 14px; padding: 16px; }
   th, td { padding-right: 13px; padding-left: 13px; }
   .table-footer { align-items: flex-start; gap: 8px; padding-right: 14px; padding-left: 14px; }
   .table-actions { align-items: flex-end; flex-direction: column-reverse; gap: 4px; }

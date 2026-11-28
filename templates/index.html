@@ -88,6 +88,23 @@
               </div>
             </div>
           </section>
+          <section class="panel roster-upload-panel">
+            <div class="upload-panel-copy">
+              <span class="upload-icon">＋</span>
+              <div>
+                <h2>Add students to the roster</h2>
+                <p>Upload one clear, front-facing photo per student. The filename becomes their roster name.</p>
+              </div>
+            </div>
+            <form id="roster-upload-form">
+              <input id="roster-image-input" name="images" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple required>
+              <div class="upload-controls">
+                <span id="upload-file-summary">Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each</span>
+                <button class="button button-dark" id="roster-upload-button" type="submit">Upload photos</button>
+              </div>
+              <p class="upload-notice" id="upload-notice" aria-live="polite" hidden></p>
+            </form>
+          </section>
           <p class="teacher-notice" id="teacher-notice" aria-live="polite" hidden></p>
           <p class="page-note">Recognized check-ins are recorded once per student each day.</p>
         </section>

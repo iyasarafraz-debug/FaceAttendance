@@ -168,6 +168,63 @@ function switchView(viewName) {
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view)));
 document.querySelector("#refresh-button").addEventListener("click", () => loadOverview().catch(showLoadError));
 document.querySelector("#student-search").addEventListener("input", renderRows);
+const rosterImageInput = document.querySelector("#roster-image-input");
+const uploadFileSummary = document.querySelector("#upload-file-summary");
+const uploadNotice = document.querySelector("#upload-notice");
+
+rosterImageInput.addEventListener("change", () => {
+  const files = [...rosterImageInput.files];
+  uploadFileSummary.textContent = files.length
+    ? `${files.length} photo${files.length === 1 ? "" : "s"} selected${files.length > 10 ? " · Choose no more than 10" : ""}`
+    : "Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each";
+});
+
+document.querySelector("#roster-upload-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const files = [...rosterImageInput.files];
+  if (!files.length) {
+    uploadNotice.textContent = "Choose one or more student photos first.";
+    uploadNotice.classList.add("error");
+    uploadNotice.hidden = false;
+    return;
+  }
+  if (files.length > 10) {
+    uploadNotice.textContent = "Upload no more than 10 photos at a time.";
+    uploadNotice.classList.add("error");
+    uploadNotice.hidden = false;
+    return;
+  }
+
+  const teacherPin = window.prompt("Enter the teacher PIN to add student photos:");
+  if (teacherPin === null) return;
+
+  const button = document.querySelector("#roster-upload-button");
+  button.disabled = true;
+  uploadNotice.hidden = true;
+  const formData = new FormData();
+  files.forEach((file) => formData.append("images", file));
+  try {
+    const response = await fetch("/api/roster/upload", {
+      method: "POST",
+      headers: { "X-Teacher-Pin": teacherPin },
+      body: formData,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not add student photos.");
+    uploadNotice.textContent = `${result.message} Names: ${result.added.join(", ")}.`;
+    uploadNotice.classList.remove("error");
+    uploadNotice.hidden = false;
+    rosterImageInput.value = "";
+    uploadFileSummary.textContent = "Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each";
+    await loadOverview();
+  } catch (error) {
+    uploadNotice.textContent = error.message;
+    uploadNotice.classList.add("error");
+    uploadNotice.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.querySelector("#show-all-button").addEventListener("click", () => {
   state.allRecords = !state.allRecords;
   renderRows();
