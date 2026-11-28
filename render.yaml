@@ -2,20 +2,16 @@ services:
   - type: web
     name: rollcall-attendance
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 app:app
-    disk:
-      name: attendance-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
       - key: ATTENDANCE_DATA_DIR
-        value: /var/data
+        value: /tmp/rollcall-data
       - key: ATTENDANCE_IMAGE_DIR
-        value: /var/data/Images_Attendance
+        value: /tmp/rollcall-data/Images_Attendance
       - key: SECRET_KEY
         generateValue: true
       - key: TEACHER_PIN
