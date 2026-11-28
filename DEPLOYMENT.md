@@ -13,6 +13,8 @@
 
 The Blueprint uses a paid Render web service and persistent disk. Free web services may sleep and do not provide persistent disks, so they are not suitable for reliable attendance records. Persistent storage preserves the CSV/JSON and image directory across deploys; keep independent backups as well.
 
+The deployment uses OpenCV's LBPH face recognizer with the headless OpenCV wheel. This avoids compiling the `dlib` dependency used by `face-recognition`, which can exceed Render's build memory limit. LBPH is less robust than `face-recognition` embeddings: use consistent, clear, front-facing enrollment photos and test recognition with your class before relying on attendance.
+
 Image uploads and the teacher reset action require the configured PIN. The teacher dashboard itself contains student names and attendance records, so restrict the service behind an organization login/access gateway before using real student data. Face matching is not liveness detection and can be fooled by a photo; do not treat it as strong identity verification.
 
 For local development, run `TEACHER_PIN='your-local-pin' python3 app.py` and open `http://127.0.0.1:5001`. Set `PORT` to use another port. The local attendance files are kept beside the project unless `ATTENDANCE_DATA_DIR` is set.
