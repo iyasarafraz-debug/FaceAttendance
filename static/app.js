@@ -169,19 +169,35 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
 document.querySelector("#refresh-button").addEventListener("click", () => loadOverview().catch(showLoadError));
 document.querySelector("#student-search").addEventListener("input", renderRows);
 const rosterImageInput = document.querySelector("#roster-image-input");
+const rosterFolderInput = document.querySelector("#roster-folder-input");
 const uploadFileSummary = document.querySelector("#upload-file-summary");
 const uploadNotice = document.querySelector("#upload-notice");
 
-rosterImageInput.addEventListener("change", () => {
-  const files = [...rosterImageInput.files];
-  uploadFileSummary.textContent = files.length
-    ? `${files.length} photo${files.length === 1 ? "" : "s"} selected${files.length > 10 ? " · Choose no more than 10" : ""}`
+function updateSelectedPhotos(files) {
+  const imageFiles = files.filter((file) => /\.(jpe?g|png|bmp)$/i.test(file.name));
+  const ignoredCount = files.length - imageFiles.length;
+  const tooMany = imageFiles.length > 10;
+
+  uploadFileSummary.textContent = imageFiles.length
+    ? `${imageFiles.length} photo${imageFiles.length === 1 ? "" : "s"} selected${tooMany ? " · Choose no more than 10" : ""}${ignoredCount ? ` · ${ignoredCount} non-image file${ignoredCount === 1 ? "" : "s"} ignored` : ""}`
     : "Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each";
+  uploadNotice.hidden = true;
+  return imageFiles;
+}
+
+document.querySelector("#choose-photo-folder").addEventListener("click", () => rosterFolderInput.click());
+rosterImageInput.addEventListener("change", () => {
+  rosterFolderInput.value = "";
+  updateSelectedPhotos([...rosterImageInput.files]);
+});
+rosterFolderInput.addEventListener("change", () => {
+  rosterImageInput.value = "";
+  updateSelectedPhotos([...rosterFolderInput.files]);
 });
 
 document.querySelector("#roster-upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const files = [...rosterImageInput.files];
+  const files = updateSelectedPhotos([...rosterImageInput.files, ...rosterFolderInput.files]);
   if (!files.length) {
     uploadNotice.textContent = "Choose one or more student photos first.";
     uploadNotice.classList.add("error");
@@ -215,6 +231,7 @@ document.querySelector("#roster-upload-form").addEventListener("submit", async (
     uploadNotice.classList.remove("error");
     uploadNotice.hidden = false;
     rosterImageInput.value = "";
+    rosterFolderInput.value = "";
     uploadFileSummary.textContent = "Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each";
     await loadOverview();
   } catch (error) {

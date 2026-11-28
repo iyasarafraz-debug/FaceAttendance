@@ -97,9 +97,13 @@
               </div>
             </div>
             <form id="roster-upload-form">
-              <input id="roster-image-input" name="images" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple required>
+              <input id="roster-image-input" name="images" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" multiple>
+              <input id="roster-folder-input" type="file" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" webkitdirectory multiple hidden>
               <div class="upload-controls">
-                <span id="upload-file-summary">Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each</span>
+                <div class="upload-selection">
+                  <span id="upload-file-summary">Choose up to 10 photos · JPG, PNG, or BMP · 8 MB max each</span>
+                  <button class="button button-folder" id="choose-photo-folder" type="button">Choose photo folder</button>
+                </div>
                 <button class="button button-dark" id="roster-upload-button" type="submit">Upload photos</button>
               </div>
               <p class="upload-notice" id="upload-notice" aria-live="polite" hidden></p>
