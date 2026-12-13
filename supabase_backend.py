@@ -207,7 +207,7 @@ def add_students(photos):
                 client.storage.from_(PHOTO_BUCKET).remove(uploaded_paths)
             except StorageException:
                 logger.exception("Could not remove uploaded photos after student enrollment failed")
-        if error.code == "23505":
+        if isinstance(error, APIError) and error.code == "23505":
             raise DuplicateStudentError(
                 "A student with one of those names was just added. Refresh and try again."
             ) from error

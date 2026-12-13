@@ -7,6 +7,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from flask import Flask, jsonify, render_template, request
+from postgrest.exceptions import APIError
+from storage3.utils import StorageException
 from werkzeug.utils import secure_filename
 
 import AttendanceProject as attendance
@@ -110,6 +112,22 @@ def duplicate_student_error(error):
 @app.errorhandler(backend.StudentNotFoundError)
 def student_not_found_error(error):
     return jsonify(error=str(error)), 409
+
+
+@app.errorhandler(APIError)
+def supabase_database_error(error):
+    app.logger.exception("Supabase database request failed")
+    return jsonify(
+        error="Supabase database request failed. Check the table setup and Render logs."
+    ), 502
+
+
+@app.errorhandler(StorageException)
+def supabase_storage_error(error):
+    app.logger.exception("Supabase Storage request failed")
+    return jsonify(
+        error="Supabase photo storage failed. Check the private student-photos bucket and Render logs."
+    ), 502
 
 
 @app.get("/api/overview")
