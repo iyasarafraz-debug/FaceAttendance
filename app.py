@@ -1,9 +1,7 @@
 import os
 import hmac
 import secrets
-import tempfile
 import threading
-from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -12,9 +10,9 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 import AttendanceProject as attendance
+import supabase_backend as backend
 
 BASE_DIR = Path(__file__).resolve().parent
-IMAGE_DIR = attendance.IMAGE_DIR
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
 
 app = Flask(__name__)
@@ -38,23 +36,14 @@ def get_face_model():
     global _face_model
     if _face_model is None:
         try:
-            _face_model = attendance.load_known_faces()
+            _face_model = attendance.load_known_faces(backend.get_roster_images())
         except SystemExit as error:
             raise ModelUnavailableError(str(error)) from error
     return _face_model
 
 
-def read_attendance():
-    return attendance.read_attendance_records()
-
-
 def get_roster():
-    if not IMAGE_DIR.is_dir():
-        return []
-    return sorted(
-        (path.stem for path in IMAGE_DIR.iterdir() if path.suffix.lower() in IMAGE_EXTENSIONS),
-        key=str.casefold,
-    )
+    return backend.get_roster()
 
 
 def teacher_pin_error():
@@ -108,26 +97,49 @@ def request_too_large(_error):
     return jsonify(error="The upload exceeds the size limit. Each image must be 8 MB or smaller."), 413
 
 
+@app.errorhandler(backend.SupabaseConfigurationError)
+def supabase_configuration_error(error):
+    return jsonify(error=str(error)), 503
+
+
+@app.errorhandler(backend.DuplicateStudentError)
+def duplicate_student_error(error):
+    return jsonify(error=str(error)), 409
+
+
+@app.errorhandler(backend.StudentNotFoundError)
+def student_not_found_error(error):
+    return jsonify(error=str(error)), 409
+
+
 @app.get("/api/overview")
 def overview():
-    today = datetime.now().strftime("%d/%m/%Y")
-    today_records = [row for row in read_attendance() if row["date"] == today]
+    pin_error = teacher_pin_error()
+    if pin_error:
+        return pin_error
+
+    today = backend.today()
+    today_records = backend.read_attendance_records(today)
+    roster = get_roster()
     return jsonify(
-        date=today,
-        roster=get_roster(),
+        date=today.strftime("%d/%m/%Y"),
+        roster=roster,
         records=today_records,
         present=len(today_records),
-        total=len(get_roster()),
+        total=len(roster),
     )
 
 
 @app.get("/api/attendance")
 def attendance_records():
+    pin_error = teacher_pin_error()
+    if pin_error:
+        return pin_error
+
     date_filter = request.args.get("date", "today")
-    records = read_attendance()
-    if date_filter == "today":
-        today = datetime.now().strftime("%d/%m/%Y")
-        records = [row for row in records if row["date"] == today]
+    records = backend.read_attendance_records(
+        backend.today() if date_filter == "today" else None
+    )
     return jsonify(records=records)
 
 
@@ -137,7 +149,7 @@ def reset_attendance():
     if pin_error:
         return pin_error
 
-    removed_count = attendance.reset_today_attendance()
+    removed_count = backend.reset_today_attendance()
     return jsonify(
         removed=removed_count,
         message=f"Cleared {removed_count} attendance record(s) for today. Previous days are unchanged.",
@@ -182,53 +194,17 @@ def upload_roster_images():
     if not prepared:
         return jsonify(error="Choose one or more student photos to upload."), 400
 
-    try:
-        IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        app.logger.exception("Could not create the roster image directory")
-        return jsonify(error="Could not access the roster image directory. Check server storage and try again."), 500
     with _roster_lock:
-        existing_names = {
-            path.stem.casefold()
-            for path in IMAGE_DIR.iterdir()
-            if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
-        }
-        conflicts = [Path(filename).stem for filename, _ in prepared if Path(filename).stem.casefold() in existing_names]
-        if conflicts:
-            return jsonify(error=f"Already enrolled: {', '.join(conflicts)}. Rename the file to add a different student."), 409
-
-        temporary_paths = []
-        created_paths = []
-        try:
-            for filename, image_bytes in prepared:
-                with tempfile.NamedTemporaryFile(dir=IMAGE_DIR, delete=False) as temporary_file:
-                    temporary_file.write(image_bytes)
-                    temporary_paths.append(Path(temporary_file.name))
-            for temporary_path, (filename, _) in zip(temporary_paths, prepared):
-                target_path = IMAGE_DIR / filename
-                os.link(temporary_path, target_path)
-                created_paths.append(target_path)
-                temporary_path.unlink()
-        except FileExistsError:
-            for temporary_path in temporary_paths:
-                temporary_path.unlink(missing_ok=True)
-            for target_path in created_paths:
-                target_path.unlink(missing_ok=True)
-            return jsonify(error="A student photo with that filename was just added. Refresh the roster and try again."), 409
-        except OSError:
-            app.logger.exception("Could not save uploaded roster images")
-            for temporary_path in temporary_paths:
-                temporary_path.unlink(missing_ok=True)
-            for target_path in created_paths:
-                target_path.unlink(missing_ok=True)
-            return jsonify(error="Could not save the selected images. Check server storage and try again."), 500
+        added = backend.add_students(
+            [(Path(filename).stem, filename, image_bytes) for filename, image_bytes in prepared]
+        )
 
     global _face_model
     _face_model = None
     return jsonify(
-        added=[Path(filename).stem for filename, _ in prepared],
+        added=added,
         roster=get_roster(),
-        message=f"Added {len(prepared)} student photo(s) to the roster.",
+        message=f"Added {len(added)} student photo(s) to the roster.",
     )
 
 
@@ -282,7 +258,7 @@ def recognize():
     if matched_name is None:
         return jsonify(matched=False, message="We couldn't match that face to the class roster. Try again in good lighting.")
 
-    marked = attendance.mark_attendance(matched_name)
+    marked = backend.mark_attendance(matched_name)
     return jsonify(
         matched=True,
         name=matched_name,

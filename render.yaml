@@ -8,10 +8,12 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
-      - key: ATTENDANCE_DATA_DIR
-        value: /tmp/rollcall-data
-      - key: ATTENDANCE_IMAGE_DIR
-        value: /tmp/rollcall-data/Images_Attendance
+      - key: ATTENDANCE_TIMEZONE
+        value: Asia/Kolkata
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: TEACHER_PIN

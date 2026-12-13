@@ -69,10 +69,16 @@ def reset_today_attendance():
         return removed_count
 
 
-def load_known_faces():
-    if not IMAGE_DIR.is_dir():
-        raise SystemExit(
-            f"Missing image directory: {IMAGE_DIR}. Add one image per person to Images_Attendance."
+def load_known_faces(image_sources=None):
+    if image_sources is None:
+        if not IMAGE_DIR.is_dir():
+            raise SystemExit(
+                f"Missing image directory: {IMAGE_DIR}. Add one image per person to Images_Attendance."
+            )
+        image_sources = (
+            (image_path.stem, image_path)
+            for image_path in sorted(IMAGE_DIR.iterdir(), key=lambda path: path.name.lower())
+            if image_path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
         )
 
     encodings = []
@@ -82,30 +88,31 @@ def load_known_faces():
     lbph = cv2.face.LBPHFaceRecognizer_create() if hasattr(cv2, "face") else None
     detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 
-    for image_path in sorted(IMAGE_DIR.iterdir(), key=lambda path: path.name.lower()):
-        if image_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp"}:
-            continue
-        image = cv2.imread(str(image_path))
+    for name, image_source in image_sources:
+        if isinstance(image_source, Path):
+            image = cv2.imread(str(image_source))
+        else:
+            image = cv2.imdecode(np.frombuffer(image_source, dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
-            print(f"Skipping unreadable image: {image_path.name}")
+            print(f"Skipping unreadable image: {name}")
             continue
 
         rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         if face_recognition is not None:
             face_encodings = face_recognition.face_encodings(rgb_image)
             if not face_encodings:
-                print(f"Skipping {image_path.name}: no face detected")
+                print(f"Skipping {name}: no face detected")
                 continue
             encodings.append(face_encodings[0])
-            names.append(image_path.stem)
+            names.append(name)
         elif lbph is not None:
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             locations = detector.detectMultiScale(gray, 1.1, 5, minSize=(40, 40))
             if len(locations) == 0:
-                print(f"Skipping {image_path.name}: no face detected")
+                print(f"Skipping {name}: no face detected")
                 continue
             label = len(names)
-            names.append(image_path.stem)
+            names.append(name)
             for x, y, width, height in locations:
                 lbph_samples.append(cv2.resize(gray[y:y + height, x:x + width], (200, 200)))
                 lbph_labels.append(label)

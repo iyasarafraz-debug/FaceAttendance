@@ -6,6 +6,26 @@ const cameraStatus = document.querySelector("#camera-status");
 const cameraHelp = document.querySelector("#camera-help");
 const resultBox = document.querySelector("#recognition-result");
 
+function getTeacherPin() {
+  let pin = sessionStorage.getItem("teacherPin");
+  if (!pin) {
+    pin = window.prompt("Enter the teacher PIN to view attendance:");
+    if (pin === null || !pin.trim()) return null;
+    sessionStorage.setItem("teacherPin", pin);
+  }
+  return pin;
+}
+
+async function teacherFetch(url, options = {}) {
+  const pin = getTeacherPin();
+  if (!pin) throw new Error("A teacher PIN is required to view or manage attendance.");
+  const headers = new Headers(options.headers || {});
+  headers.set("X-Teacher-Pin", pin);
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 403) sessionStorage.removeItem("teacherPin");
+  return response;
+}
+
 function formatToday() {
   return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date());
 }
@@ -49,10 +69,19 @@ function renderRows() {
 
 async function loadOverview() {
   const [overviewResponse, recordsResponse] = await Promise.all([
-    fetch("/api/overview"),
-    fetch("/api/attendance?date=all"),
+    teacherFetch("/api/overview"),
+    teacherFetch("/api/attendance?date=all"),
   ]);
-  if (!overviewResponse.ok || !recordsResponse.ok) throw new Error("Could not load attendance data.");
+  if (!overviewResponse.ok || !recordsResponse.ok) {
+    const failedResponse = !overviewResponse.ok ? overviewResponse : recordsResponse;
+    let message = "Could not load attendance data.";
+    try {
+      message = (await failedResponse.json()).error || message;
+    } catch (error) {
+      console.error("Could not read the attendance error response.", error);
+    }
+    throw new Error(message);
+  }
   state.data = await overviewResponse.json();
   state.data.allRecords = (await recordsResponse.json()).records;
   const present = state.data.present;
@@ -211,18 +240,14 @@ document.querySelector("#roster-upload-form").addEventListener("submit", async (
     return;
   }
 
-  const teacherPin = window.prompt("Enter the teacher PIN to add student photos:");
-  if (teacherPin === null) return;
-
   const button = document.querySelector("#roster-upload-button");
   button.disabled = true;
   uploadNotice.hidden = true;
   const formData = new FormData();
   files.forEach((file) => formData.append("images", file));
   try {
-    const response = await fetch("/api/roster/upload", {
+    const response = await teacherFetch("/api/roster/upload", {
       method: "POST",
-      headers: { "X-Teacher-Pin": teacherPin },
       body: formData,
     });
     const result = await response.json();
@@ -248,14 +273,11 @@ document.querySelector("#show-all-button").addEventListener("click", () => {
 });
 document.querySelector("#reset-attendance-button").addEventListener("click", async (event) => {
   if (!window.confirm("Reset today’s attendance? Today’s records will be removed, but previous days will be kept.")) return;
-  const teacherPin = window.prompt("Enter the teacher PIN to reset today's attendance:");
-  if (teacherPin === null) return;
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const response = await fetch("/api/attendance/reset", {
+    const response = await teacherFetch("/api/attendance/reset", {
       method: "POST",
-      headers: { "X-Teacher-Pin": teacherPin },
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not reset today’s attendance.");
